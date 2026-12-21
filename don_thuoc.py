@@ -72,8 +72,47 @@ def add_order(book, phone_text, items_text):
 
 
 def orders_of(book, phone_text):
-    """List mã đơn của khách theo thứ tự tạo."""
+    """Trả list mã đơn của khách theo thứ tự tạo, không quét toàn bộ sổ đơn."""
     phone = _normalize_phone(phone_text)
     order_codes = book["by_phone"].get(phone)
     if not order_codes:
         raise ValueError("Khách " + phone + " chưa có đơn")
+
+    # Trả bản sao để bên gọi không thể vô tình sửa list đang lưu trong sổ.
+    return list(order_codes)
+
+
+def top_medicine(book, phone_text):
+    """Trả (mã thuốc, tổng số lượng) mua nhiều nhất; hòa thì lấy thuốc xuất hiện trước."""
+    phone = _normalize_phone(phone_text)
+    order_codes = book["by_phone"].get(phone)
+    if not order_codes:
+        raise ValueError("Khách " + phone + " chưa có đơn")
+
+    totals = {}
+    for order_code in order_codes:
+        order_items = book["orders"][order_code]["items"]
+        for medicine_code, quantity in order_items:
+            if medicine_code not in totals:
+                totals[medicine_code] = 0
+            totals[medicine_code] += quantity
+
+    best_medicine = None
+    best_quantity = -1
+    # Dict giữ thứ tự chèn; chỉ thay lựa chọn khi tổng lớn hơn, nên hòa lấy thuốc xuất hiện trước.
+    for medicine_code, total_quantity in totals.items():
+        if total_quantity > best_quantity:
+            best_medicine = medicine_code
+            best_quantity = total_quantity
+
+    return best_medicine, best_quantity
+
+
+def cancel_order(book, order_text):
+    """Hủy đơn; trả số điện thoại của khách sở hữu đơn."""
+    order_code = str(order_text).strip().upper()
+    order = book["orders"].get(order_code)
+    if order is None:
+        raise ValueError("Không có đơn " + order_code)
+
+    phone = order["phone"]
